@@ -30,6 +30,8 @@
 
 在 MAS 插件管理中启用「运行总览」，然后打开「工具 → 运行总览」。在「预览对象」里可以单独关闭或恢复一张卡片。点击桌面分身画面可打开已连接的分身窗口。
 
-需要包含 [AUTO-MAS #2273](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273) 的 Windows 桌面端。模拟器预览由对应的 MuMu、雷电或 ModAVD 适配器提供。桌面分身预览需要已连接的 Windows 子会话。
+测试本插件需要包含 [AUTO-MAS #2273](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273) 的 Windows 桌面验证包。已发布的 v5.10.0-beta.1 缺少工具面板接口。模拟器卡片直接从对应的 MuMu、雷电或 ModAVD 适配器读取单帧。桌面分身卡片显示当前已连接的整个 Windows 子会话。
 
 在仓库根目录运行 `uv build --wheel` 可在 `dist/` 生成插件包。源码调试时也可以把本仓库放入隔离数据目录的 `plugins/`，再在插件管理中启用。
+
+宿主已按开发文档准备 E2E 环境后，运行 `python tests/run_host_e2e.py <宿主源码目录> <wheel路径>` 验证实际安装、工具页启停与按需取帧。

@@ -11,7 +11,7 @@ requires-python = ">=3.12,<3.13"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 keywords = ["auto-mas-plugin", "auto-mas-id:running_overview"]
-dependencies = ["auto-mas-core>=5.10.0b1,<6"]
+dependencies = ["auto-mas-core>=5.10.0b1,<6", "pillow"]
 
 [project.urls]
 Repository = "https://github.com/AUTO-MAS-Project/AUTO-MAS-Running-Overview"

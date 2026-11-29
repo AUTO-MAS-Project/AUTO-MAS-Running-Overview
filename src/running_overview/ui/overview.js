@@ -18,6 +18,7 @@ const labels = [
 ];
 let messages = {};
 let targets = [];
+let connectedDesktop;
 let hidden = new Set();
 let ready = false;
 let saving = false;
@@ -53,10 +54,14 @@ function createCard(target) {
   }
   async function read(current) {
     try {
-      const frame = await panel.overview("frame", target.key);
+      const frame = await panel.requestLocal("POST", "/frame", {
+        key: target.key,
+        sessionId: target.sessionId,
+      });
       if (current !== revision) return;
-      if (frame.jpeg) {
-        const image = await createImageBitmap(new Blob([frame.jpeg], { type: "image/jpeg" }));
+      if (frame.ok && frame.data.jpeg) {
+        const jpeg = Uint8Array.from(atob(frame.data.jpeg), (c) => c.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
         try {
           if (current !== revision) return;
           if (canvas.width !== image.width || canvas.height !== image.height) {
@@ -69,7 +74,7 @@ function createCard(target) {
         } finally {
           image.close();
         }
-      } else if (frame.jpeg === null) {
+      } else {
         empty("unavailable");
       }
     } catch {
@@ -86,15 +91,20 @@ function createCard(target) {
     clearTimeout(tick);
     empty(target.preview ? "loading" : "unavailable");
     if (wanted) void read(current);
-    else void panel.overview("stop", target.key).catch(() => {});
   }
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     sync();
   });
   observer.observe(node);
-  button.addEventListener("click", () => panel.overview("show", target.key).catch(() => {}));
+  button.addEventListener("click", () => panel.showDesktopSession().catch(() => {}));
   function update(next) {
+    if (target.sessionId !== next.sessionId) {
+      revision++;
+      clearTimeout(tick);
+      reading = false;
+      empty("loading");
+    }
     target = next;
     node.querySelector("strong").textContent = label(target);
     node.querySelector(".running").textContent = text("running");
@@ -193,14 +203,19 @@ async function refresh() {
     return;
   }
   try {
-    const list = await panel.overview("list");
+    const response = await panel.requestLocal("GET", "/targets");
+    if (!response.ok) throw new Error("targets_failed");
+    const list = response.data;
     if (generation !== listRevision || !active || !list) return;
-    targets = list.targets;
-    warning = !list.available ? "unsupported" : list.failed ? "failed" : "";
-  } catch {
+    targets = list.targets.filter(
+      (target) =>
+        !target.desktop || connectedDesktop === undefined || target.sessionId === connectedDesktop,
+    );
+    warning = list.failed ? "failed" : "";
+  } catch (error) {
     if (generation !== listRevision || !active) return;
     targets = [];
-    warning = "failed";
+    warning = error.message === "local_tool_unavailable" ? "unsupported" : "failed";
   } finally {
     if (active && generation === listRevision) {
       render();
@@ -230,8 +245,9 @@ document.addEventListener("keydown", (event) => {
   }
 });
 document.addEventListener("visibilitychange", refresh);
-panel.onOverviewChange?.((reason) => {
-  targets = reason === "desktop" ? targets.filter((target) => !target.desktop) : [];
+panel.onDesktopSessionChange?.((sessionId) => {
+  connectedDesktop = sessionId;
+  targets = targets.filter((target) => !target.desktop);
   render();
   void refresh();
 });
@@ -243,7 +259,7 @@ window.addEventListener("pagehide", () => {
 async function start() {
   await panel.getContext();
   await translate();
-  if (!panel.overview) {
+  if (!panel.requestLocal) {
     warning = "unsupported";
     render();
     return;
