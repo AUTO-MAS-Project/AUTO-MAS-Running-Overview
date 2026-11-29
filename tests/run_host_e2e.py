@@ -28,7 +28,7 @@ def main() -> int:
         shutil.copyfile(source, test)
         env = {**os.environ, "AUTO_MAS_E2E_EXTRA_WHEELS": str(wheel)}
         return subprocess.run(
-            [yarn, "e2e", test.name], cwd=frontend, env=env
+            [yarn, "e2e", test.name], cwd=frontend, env=env, check=False
         ).returncode
     finally:
         test.unlink(missing_ok=True)

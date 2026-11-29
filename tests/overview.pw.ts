@@ -38,6 +38,8 @@ test('@game-overview tool activation and single-frame reads follow visible targe
   const key = '00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002'
   let sid: number | null = 2
   const reads = { desktop: 0, device: 0 }
+  let heldFrame: Promise<void> | undefined
+  let releaseFrame: (() => void) | undefined
   const jpeg = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 160
@@ -77,7 +79,7 @@ test('@game-overview tool activation and single-frame reads follow visible targe
         },
       })
     })
-    await page.route('**/api/plugin/running_overview/frame', route => {
+    await page.route('**/api/plugin/running_overview/frame', async route => {
       expect(route.request().headers()['x-mas-local-tool']).toBe('browser-fixture')
       const target = route.request().postDataJSON()
       if (target.key === 'desktop') {
@@ -87,6 +89,7 @@ test('@game-overview tool activation and single-frame reads follow visible targe
       } else {
         expect(target.key).toBe(key)
         reads.device++
+        await heldFrame
       }
       return route.fulfill({ json: { jpeg } })
     })
@@ -94,8 +97,44 @@ test('@game-overview tool activation and single-frame reads follow visible targe
     await overview.click()
     await expect(panel.getByRole('img', { name, exact: true })).toBeVisible()
     await expect(panel.getByRole('img', { name: 'Desktop Session', exact: true })).toBeVisible()
+    const device = panel.getByRole('img', { name, exact: true })
+    const card = panel.locator('article').filter({ hasText: name })
+    const beforeHold = reads.device
+    heldFrame = new Promise<void>(resolve => {
+      releaseFrame = resolve
+    })
+    await expect.poll(() => reads.device).toBe(beforeHold + 1)
+    for (const visible of [false, true]) {
+      await card.evaluate(
+        (node, visible) =>
+          new Promise<void>(resolve => {
+            const observer = new IntersectionObserver(([entry]) => {
+              if (entry?.isIntersecting === visible) {
+                observer.disconnect()
+                resolve()
+              }
+            })
+            node.style.transform = visible ? '' : 'translateY(200vh)'
+            observer.observe(node)
+          }),
+        visible
+      )
+    }
+    await expect(device).toBeHidden()
     await panel.locator('summary').click()
-    await panel.getByRole('checkbox', { name }).uncheck()
+    const toggle = panel.getByRole('checkbox', { name })
+    await toggle.uncheck()
+    await expect(panel.locator('fieldset')).toBeEnabled()
+    await toggle.check()
+    await expect(card).toBeVisible()
+    const otherReads = reads.desktop
+    await expect.poll(() => reads.desktop).toBeGreaterThan(otherReads)
+    expect(reads.device).toBe(beforeHold + 1)
+    releaseFrame?.()
+    heldFrame = undefined
+    await expect(device).toBeVisible()
+    expect(reads.device).toBeGreaterThan(beforeHold + 1)
+    await toggle.uncheck()
     await expect(panel.locator('fieldset')).toBeEnabled()
     const before = { ...reads }
     await expect.poll(() => reads.desktop).toBeGreaterThan(before.desktop)
@@ -117,6 +156,7 @@ test('@game-overview tool activation and single-frame reads follow visible targe
     await expect(panel.getByRole('img', { name: 'Desktop Session' })).toBeVisible()
     expect(reads.device).toBe(before.device)
   } finally {
+    releaseFrame?.()
     await command('disable')
   }
   await expect(overview).toHaveCount(0)

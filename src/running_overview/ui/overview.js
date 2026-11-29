@@ -3,6 +3,7 @@ const cards = document.querySelector("#cards");
 const picker = document.querySelector("#picker");
 const status = document.querySelector("#status");
 const rows = new Map();
+const pendingFrames = new Set();
 const labels = [
   "targets",
   "desktop",
@@ -53,6 +54,12 @@ function createCard(target) {
     placeholder.textContent = text(key);
   }
   async function read(current) {
+    const key = target.key;
+    if (pendingFrames.has(key)) {
+      tick = setTimeout(() => read(current), 1000);
+      return;
+    }
+    pendingFrames.add(key);
     try {
       const frame = await panel.requestLocal("POST", "/frame", {
         key: target.key,
@@ -80,6 +87,7 @@ function createCard(target) {
     } catch {
       if (current === revision) empty("unavailable");
     } finally {
+      pendingFrames.delete(key);
       if (current === revision) tick = setTimeout(() => read(current), 1000);
     }
   }
