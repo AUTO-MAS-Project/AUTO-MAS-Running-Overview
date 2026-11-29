@@ -1,115 +1,20 @@
-"""工具页的运行总览面板与预览对象偏好。"""
+"""按宿主实际提供的本地预览能力选择插件入口。"""
 
-import base64
-from typing import Annotated, cast
-from uuid import UUID
+from importlib.util import find_spec
+from inspect import signature
 
-from auto_mas_core import (
-    ConfigGroup,
-    ExtensionPlugin,
-    PluginConfig,
-    UiVisibility,
-    config_manager,
-    plugin_route,
-    ui,
-)
-from auto_mas_core.desktop_session import DesktopSessionConflict
-from fastapi import HTTPException, Request
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from auto_mas_core import ExtensionPlugin, PluginPrecheckError, plugin_route
 
-from .preview import DesktopReader, device_frame, list_targets
+if (
+    "local_tool" in signature(plugin_route).parameters
+    and find_spec("auto_mas_core.desktop_session") is not None
+):
+    from .overview import RunningOverview as PLUGIN
+else:
 
+    class PreviewUnavailable(ExtensionPlugin):
+        async def pre_enable(self) -> None:
+            # 旧版宿主只显示异常文本，使用插件市场中当前语言的宿主要求。
+            raise PluginPrecheckError(self.record.compute_description())
 
-class FrameRequest(BaseModel):
-    key: str = Field(max_length=80)
-    sessionId: int | None = Field(default=None, gt=0, le=0xFFFFFFFE, strict=True)
-
-
-class PreviewPreferences(ConfigGroup):
-    hidden: Annotated[list[str], ui(visibility=UiVisibility.HIDE)] = Field(
-        default_factory=list
-    )
-
-
-class OverviewConfig(PluginConfig):
-    preview: PreviewPreferences = Field(default_factory=PreviewPreferences)
-
-
-class Selection(BaseModel):
-    key: str = Field(max_length=80)
-    enabled: bool = Field(strict=True)
-
-    @field_validator("key")
-    @classmethod
-    def target_key(cls, key: str) -> str:
-        if key == "desktop":
-            return key
-        game_id, device_id = key.split("/")
-        return f"{UUID(game_id)}/{UUID(device_id)}"
-
-
-class RunningOverview(ExtensionPlugin):
-    config_class = OverviewConfig
-
-    async def on_enable(self):
-        self._desktop = DesktopReader()
-
-    async def on_disable(self):
-        await self._desktop.close()
-
-    async def on_teardown(self):
-        await self._desktop.close()
-
-    @plugin_route("/targets", local_tool=True)
-    async def targets(self) -> dict:
-        return await list_targets()
-
-    @plugin_route("/frame", methods=["POST"], local_tool=True)
-    async def frame(self, request: Request) -> dict[str, str]:
-        try:
-            target = FrameRequest.model_validate_json(await request.body())
-            if target.key == "desktop":
-                if target.sessionId is None:
-                    raise ValueError("missing session")
-                data = await self._desktop.read(target.sessionId)
-            else:
-                game_id, device_id = target.key.split("/")
-                game, device = UUID(game_id), UUID(device_id)
-                data = await device_frame(game, device)
-        except (ValidationError, ValueError) as exc:
-            raise HTTPException(422, "Invalid preview target") from exc
-        except KeyError as exc:
-            raise HTTPException(404, "Target removed") from exc
-        except (
-            OSError,
-            EOFError,
-            StopAsyncIteration,
-            DesktopSessionConflict,
-            RuntimeError,
-        ) as exc:
-            raise HTTPException(409, "Preview unavailable") from exc
-        return {"jpeg": base64.b64encode(data).decode("ascii")}
-
-    @plugin_route("/preferences")
-    def preferences(self) -> list[str]:
-        return list(cast(OverviewConfig, self.config).preview.hidden)
-
-    @plugin_route("/preferences", methods=["POST"])
-    async def select(self, request: Request) -> list[str]:
-        try:
-            change = Selection.model_validate_json(await request.body())
-        except ValidationError as exc:
-            raise HTTPException(422, "Invalid preview selection") from exc
-        config = cast(OverviewConfig, self.config)
-        async with config_manager.transaction():
-            hidden = set(config.preview.hidden)
-            if change.enabled:
-                hidden.discard(change.key)
-            else:
-                hidden.add(change.key)
-            config.preview.hidden = sorted(hidden)
-            await config.commit()
-        return self.preferences()
-
-
-PLUGIN = RunningOverview
+    PLUGIN = PreviewUnavailable
