@@ -1,0 +1,13 @@
+{
+  "plugins.running_overview.panel.targets": "预览对象",
+  "plugins.running_overview.panel.desktop": "桌面分身",
+  "plugins.running_overview.panel.show": "打开分身窗口",
+  "plugins.running_overview.panel.unavailable": "暂时无法获取画面",
+  "plugins.running_overview.panel.empty": "暂无运行中的设备",
+  "plugins.running_overview.panel.none": "未选择预览对象",
+  "plugins.running_overview.panel.failed": "无法读取运行状态",
+  "plugins.running_overview.panel.unsupported": "请在支持运行总览的 MAS 桌面端打开",
+  "plugins.running_overview.panel.loading": "正在获取画面…",
+  "plugins.running_overview.panel.saveFailed": "无法保存预览设置",
+  "plugins.running_overview.panel.running": "运行中"
+}

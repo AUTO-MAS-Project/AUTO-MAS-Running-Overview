@@ -1,0 +1,5 @@
+{
+  "manifestVersion": 1,
+  "pages": { "overview": { "web": { "entry": "overview.html", "panelApi": 1 } } },
+  "bindings": [{ "surface": "tools", "page": "overview" }]
+}

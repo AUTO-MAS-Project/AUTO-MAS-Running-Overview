@@ -1,2 +1,37 @@
-# AUTO-MAS-Running-Overview
-AUTO-MAS 工具页的模拟器与桌面分身运行总览插件
+<!-- auto-mas:i18n
+{
+  "display_name_i18n": {
+    "zh_CN": "运行总览",
+    "en": "Running overview",
+    "ja": "稼働状況"
+  },
+  "description_i18n": {
+    "zh_CN": "在工具页预览模拟器和桌面分身。",
+    "en": "Preview running emulators and the connected desktop session in Tools.",
+    "ja": "ツールでエミュレーターとデスクトップセッションをプレビューします。"
+  },
+  "tags_i18n": {
+    "zh_CN": [
+      "工具"
+    ],
+    "en": [
+      "Tools"
+    ],
+    "ja": [
+      "ツール"
+    ]
+  }
+}
+-->
+
+# 运行总览
+
+![工具页的运行总览，使用演示画面](docs/images/overview.png)
+
+在 MAS 插件管理中启用「运行总览」，然后打开「工具 → 运行总览」。在「预览对象」里可以单独关闭或恢复一张卡片。点击桌面分身画面可打开已连接的分身窗口。
+
+本插件最低支持 AUTO-MAS v5.10.0-beta.2，需要包含[工具页面板接口](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273)的 Windows 桌面端。模拟器卡片直接从对应的 MuMu、雷电或 ModAVD 适配器读取单帧，桌面分身卡片显示当前已连接的整个 Windows 子会话。
+
+在仓库根目录运行 `uv build --wheel` 可在 `dist/` 生成插件包。源码调试时也可以把本仓库放入隔离数据目录的 `plugins/`，再在插件管理中启用。
+
+宿主已按开发文档准备 E2E 环境后，运行 `python tests/run_host_e2e.py <宿主源码目录> <wheel路径>` 验证实际安装、工具页启停与按需取帧。
