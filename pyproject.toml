@@ -20,4 +20,4 @@ Repository = "https://github.com/AUTO-MAS-Project/AUTO-MAS-Running-Overview"
 where = ["src"]
 
 [tool.setuptools.package-data]
-running_overview = ["ui/*", "i18n/*.json"]
+running_overview = ["auto_mas_icon.png", "ui/*", "i18n/*.json"]
