@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="_host/panel-base.css" />
+    <link rel="stylesheet" href="overview.css" />
+    <script defer src="_host/panel-sdk.js"></script>
+    <script defer src="overview.js"></script>
+    <title>Running overview</title>
+  </head>
+  <body>
+    <details id="picker" hidden>
+      <summary></summary>
+      <fieldset></fieldset>
+    </details>
+    <p id="status" role="status"></p>
+    <section id="cards"></section>
+    <template id="card">
+      <article>
+        <header><strong></strong><span class="running"></span></header>
+        <div class="frame">
+          <canvas role="img" hidden></canvas><span class="placeholder"></span>
+          <button type="button" hidden><span aria-hidden="true">↗</span></button>
+        </div>
+      </article>
+    </template>
+  </body>
+</html>

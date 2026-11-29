@@ -1,0 +1,13 @@
+{
+  "plugins.running_overview.panel.targets": "Preview targets",
+  "plugins.running_overview.panel.desktop": "Desktop Session",
+  "plugins.running_overview.panel.show": "Open desktop window",
+  "plugins.running_overview.panel.unavailable": "Preview unavailable",
+  "plugins.running_overview.panel.empty": "No targets running",
+  "plugins.running_overview.panel.none": "No previews selected",
+  "plugins.running_overview.panel.failed": "Could not read running targets",
+  "plugins.running_overview.panel.unsupported": "Open this tool in a supported MAS desktop app",
+  "plugins.running_overview.panel.loading": "Waiting for preview…",
+  "plugins.running_overview.panel.saveFailed": "Could not save preview settings",
+  "plugins.running_overview.panel.running": "Running"
+}

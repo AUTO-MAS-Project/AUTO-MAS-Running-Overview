@@ -1,0 +1,13 @@
+{
+  "plugins.running_overview.panel.targets": "プレビュー対象",
+  "plugins.running_overview.panel.desktop": "デスクトップセッション",
+  "plugins.running_overview.panel.show": "セッションウィンドウを開く",
+  "plugins.running_overview.panel.unavailable": "プレビューを取得できません",
+  "plugins.running_overview.panel.empty": "稼働中の対象はありません",
+  "plugins.running_overview.panel.none": "プレビュー対象が選択されていません",
+  "plugins.running_overview.panel.failed": "稼働状態を取得できません",
+  "plugins.running_overview.panel.unsupported": "対応する MAS デスクトップアプリで開いてください",
+  "plugins.running_overview.panel.loading": "プレビューを取得中…",
+  "plugins.running_overview.panel.saveFailed": "プレビュー設定を保存できません",
+  "plugins.running_overview.panel.running": "稼働中"
+}
