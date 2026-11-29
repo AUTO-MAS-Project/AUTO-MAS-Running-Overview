@@ -6,9 +6,9 @@
     "ja": "稼働状況"
   },
   "description_i18n": {
-    "zh_CN": "在工具页预览模拟器和桌面分身。",
-    "en": "Preview running emulators and the connected desktop session in Tools.",
-    "ja": "ツールでエミュレーターとデスクトップセッションをプレビューします。"
+    "zh_CN": "在工具页预览模拟器和桌面分身。请使用包含本机预览接口的 dev 桌面端，或升级至 5.10.0-beta.2 及以上版本。",
+    "en": "Preview emulators and the connected desktop session in Tools. Use a dev desktop build with local preview support or upgrade to 5.10.0-beta.2 or later.",
+    "ja": "ツールでエミュレーターとデスクトップセッションをプレビューします。ローカルプレビューに対応する dev 版か、5.10.0-beta.2 以降のデスクトップ版を使用してください。"
   },
   "tags_i18n": {
     "zh_CN": [
@@ -30,7 +30,9 @@
 
 在 MAS 插件管理中启用「运行总览」，然后打开「工具 → 运行总览」。在「预览对象」里可以单独关闭或恢复一张卡片。点击桌面分身画面可打开已连接的分身窗口。
 
-本插件最低支持 AUTO-MAS v5.10.0-beta.2，需要包含[工具页面板接口](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273)的 Windows 桌面端。模拟器卡片直接从对应的 MuMu、雷电或 ModAVD 适配器读取单帧，桌面分身卡片显示当前已连接的整个 Windows 子会话。
+插件依赖 `auto-mas-core>=5,<6`。包含[本机预览接口](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273)的 Windows 桌面端可启用运行总览。当前 dev 可以直接安装测试，已发布的 v5.10.0-beta.1 桌面端在启用时会提示升级。
+
+模拟器卡片从对应的 MuMu、雷电或 ModAVD 适配器读取单帧，桌面分身卡片显示当前已连接的整个 Windows 子会话。
 
 在仓库根目录运行 `uv build --wheel` 可在 `dist/` 生成插件包。源码调试时也可以把本仓库放入隔离数据目录的 `plugins/`，再在插件管理中启用。
 
@@ -38,4 +40,4 @@
 
 ## 发布到 PyPI
 
-在 `main` 上为待发布的提交创建与 `pyproject.toml` 版本一致的标签，例如 `v0.1.0`。将标签推送到组织仓库后，`publish.yml` 会构建、校验并通过 `pypi` 环境上传 wheel 和源码包。首版需等包含工具页面板接口的宿主 v5.10.0-beta.2 发布。
+在 `main` 上为待发布的提交创建与 `pyproject.toml` 版本一致的标签，例如 `v0.1.0`。将标签推送到组织仓库后，`publish.yml` 会构建、校验并通过 `pypi` 环境上传 wheel 和源码包。
