@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "auto-mas-running-overview"
-version = "0.1.0"
+version = "0.1.1.dev1"
 description = "Preview running emulators and the connected desktop session in AUTO-MAS Tools"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 keywords = ["auto-mas-plugin", "auto-mas-id:running_overview"]
-dependencies = ["auto-mas-core>=5,<6", "pillow"]
+dependencies = ["auto-mas-core==5.10.0b2.dev2", "pillow"]
 
 [project.urls]
 Repository = "https://github.com/AUTO-MAS-Project/AUTO-MAS-Running-Overview"

@@ -9,7 +9,7 @@ if (
     "local_tool" in signature(plugin_route).parameters
     and find_spec("auto_mas_core.desktop_session") is not None
 ):
-    from .overview import RunningOverview as PLUGIN
+    from .overview import RunningOverview as _SelectedPlugin
 else:
 
     class PreviewUnavailable(ExtensionPlugin):
@@ -17,4 +17,6 @@ else:
             # 旧版宿主只显示异常文本，使用插件市场中当前语言的宿主要求。
             raise PluginPrecheckError(self.record.compute_description())
 
-    PLUGIN = PreviewUnavailable
+    _SelectedPlugin = PreviewUnavailable
+
+PLUGIN = _SelectedPlugin
