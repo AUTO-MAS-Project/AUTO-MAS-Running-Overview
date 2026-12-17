@@ -7,10 +7,6 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import pytest
-import running_overview
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-
 from app.api import plugin_router
 from app.core import Config, Plugin
 from app.models.config import PluginRecord, PluginRegistryCollection
@@ -18,6 +14,10 @@ from app.plugin.calls import CallGate
 from app.plugin.frontend import MountedFrontend
 from app.plugin.http import HttpRegistry
 from app.plugin.types import PluginState
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+
+import running_overview
 
 NAME = "running_overview"
 SOURCE = Path(__file__).resolve().parents[1]
