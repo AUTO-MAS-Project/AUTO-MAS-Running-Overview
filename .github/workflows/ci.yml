@@ -18,19 +18,19 @@ jobs:
   build-wheel:
     uses: ./.github/workflows/build-wheel.yml
     with:
-      # 冒烟宿主和下方合规检查使用同一个已合入 dev 的宿主提交（#2528）。
-      host_ref: 2ee887e539f6c434636da1567013d8b9b4a376b6
+      # 冒烟宿主和合规检查均使用本插件锁定的 SDK 5.10.0b2.dev2。
+      host_ref: e9a55e83ba4d1b3aa9fedf1c4f0dbf2137368943
       artifact_name: python-distributions
 
   compliance:
     # 作者自检。社区原生二进制与加壳、混淆代码的准入由市场维护方处理。
     name: 作者侧 wheel 合规检查
     needs: build-wheel
-    uses: AUTO-MAS-Project/AUTO-MAS/.github/workflows/plugin-compliance-wheel-reusable.yml@2ee887e539f6c434636da1567013d8b9b4a376b6 # 主仓 #2528
+    uses: AUTO-MAS-Project/AUTO-MAS/.github/workflows/plugin-compliance-wheel-reusable.yml@e9a55e83ba4d1b3aa9fedf1c4f0dbf2137368943 # SDK 5.10.0b2.dev2
     with:
       wheel_artifact_name: python-distributions
       expected_wheels: 1
-      host_sha: 2ee887e539f6c434636da1567013d8b9b4a376b6
+      host_sha: e9a55e83ba4d1b3aa9fedf1c4f0dbf2137368943
       enforcement: shadow
       # 源码使用宿主开发版本口径；发行必须使用实际版本（publish.yml）。
       release_mode: false

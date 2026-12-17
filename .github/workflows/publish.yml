@@ -47,7 +47,7 @@ jobs:
           # 该发行标签未发布时，检出失败并阻断下游作业。
           ref: >-
             ${{ github.event_name == 'workflow_dispatch' && inputs.dev_host &&
-                '2ee887e539f6c434636da1567013d8b9b4a376b6' ||
+                'e9a55e83ba4d1b3aa9fedf1c4f0dbf2137368943' ||
                 format('refs/tags/{0}', vars.PUBLISH_HOST_TAG || 'v5.10.0-beta.2') }}
           persist-credentials: false
 
@@ -71,7 +71,7 @@ jobs:
     needs: [resolve-release-host, build-wheel]
     permissions:
       contents: read
-    uses: AUTO-MAS-Project/AUTO-MAS/.github/workflows/plugin-compliance-wheel-reusable.yml@2ee887e539f6c434636da1567013d8b9b4a376b6 # 主仓 #2528
+    uses: AUTO-MAS-Project/AUTO-MAS/.github/workflows/plugin-compliance-wheel-reusable.yml@e9a55e83ba4d1b3aa9fedf1c4f0dbf2137368943 # SDK 5.10.0b2.dev2
     with:
       wheel_artifact_name: python-distributions
       expected_wheels: 1
