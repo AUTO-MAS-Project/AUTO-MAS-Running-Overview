@@ -35,5 +35,5 @@ jobs:
       report_per_host: true
       host_sha: ${{ matrix.host.sha }}
       enforcement: shadow
-      # 源码使用宿主开发版本口径；发行必须使用实际版本（publish.yml）。
+      # 发布与演练在 publish.yml 中启用严格的发行包检查。
       release_mode: false
