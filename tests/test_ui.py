@@ -1,16 +1,12 @@
 """验证运行总览原生前端产物挂载、tools 绑定与 wheel 分发。"""
 
+import os
 import subprocess
 from pathlib import Path
 from shutil import copy2, copytree
-from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import pytest
-import running_overview
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-
 from app.api import plugin_router
 from app.core import Config, Plugin
 from app.models.config import PluginRecord, PluginRegistryCollection
@@ -18,6 +14,10 @@ from app.plugin.calls import CallGate
 from app.plugin.frontend import MountedFrontend
 from app.plugin.http import HttpRegistry
 from app.plugin.types import PluginState
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+
+import running_overview
 
 NAME = "running_overview"
 SOURCE = Path(__file__).resolve().parents[1]
@@ -76,28 +76,31 @@ async def test_native_overview_panel_served(monkeypatch):
         assert (await client.get(f"{root}/overview.html")).status_code == 404
 
 
-def test_wheel_contains_ui_and_locales(monkeypatch):
-    from setuptools.build_meta import build_wheel
+def test_wheel_contains_ui_and_locales(monkeypatch, tmp_path):
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        # CI 核对宿主实际安装的那份 wheel，避免重新打包掩盖制品缺失。
+        [wheel] = (SOURCE / "dist").glob("*.whl")
+    else:
+        from setuptools.build_meta import build_wheel
 
-    with TemporaryDirectory() as directory:
-        root = Path(directory)
-        sources = root / "sources"
+        sources = tmp_path / "sources"
         sources.mkdir()
         for filename in ("pyproject.toml", "README.md", "LICENSE"):
             copy2(SOURCE / filename, sources)
         copytree(SOURCE / "src" / NAME, sources / "src" / NAME)
         with monkeypatch.context() as patch:
             patch.chdir(sources)
-            wheel = root / build_wheel(str(root))
-        with ZipFile(wheel) as archive:
-            names = set(archive.namelist())
-            required = {
-                f"{NAME}/ui/manifest.json",
-                f"{NAME}/ui/overview.js",
-                f"{NAME}/ui/overview.css",
-                f"{NAME}/i18n/zh_CN.json",
-                f"{NAME}/i18n/en.json",
-                f"{NAME}/i18n/ja.json",
-            }
-            assert required <= names
-            assert f"{NAME}/ui/overview.html" not in names
+            wheel = tmp_path / build_wheel(str(tmp_path))
+
+    with ZipFile(wheel) as archive:
+        names = set(archive.namelist())
+        required = {
+            f"{NAME}/ui/manifest.json",
+            f"{NAME}/ui/overview.js",
+            f"{NAME}/ui/overview.css",
+            f"{NAME}/i18n/zh_CN.json",
+            f"{NAME}/i18n/en.json",
+            f"{NAME}/i18n/ja.json",
+        }
+        assert required <= names
+        assert f"{NAME}/ui/overview.html" not in names
