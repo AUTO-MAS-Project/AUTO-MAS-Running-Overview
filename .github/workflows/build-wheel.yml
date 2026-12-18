@@ -3,15 +3,18 @@ name: 构建并验证插件发行包
 on:
   workflow_call:
     outputs:
+      hosts:
+        description: 本次验收共用的 SDK 版本与宿主提交
+        value: ${{ jobs.build.outputs.hosts }}
       artifact_id:
         value: ${{ jobs.build.outputs.artifact_id }}
       package_name:
         value: ${{ jobs.build.outputs.package_name }}
     inputs:
-      host_ref:
-        description: 用于运行安装后冒烟的 AUTO-MAS 源码提交或发行标签
-        required: true
-        type: string
+      release_only:
+        description: 只接受已发布的 SDK，排除开发回写
+        type: boolean
+        default: false
       artifact_name:
         required: true
         type: string
@@ -23,6 +26,7 @@ jobs:
   build:
     name: 检查源码并打包
     outputs:
+      hosts: ${{ steps.sdk.outputs.hosts }}
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
       package_name: ${{ steps.metadata.outputs.package_name }}
     runs-on: ubuntu-latest
@@ -54,7 +58,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
-          version: "0.12.3"
+          version: "0.13.13"
           python-version: "3.12"
 
       - name: 独立检查 Python 风格（不解析宿主依赖）
@@ -98,6 +102,82 @@ jobs:
               print(f"package_name={name}", file=output)
           PYCODE
 
+      - name: 按发行包中的 auto-mas-core 声明选择 SDK 标签
+        id: sdk
+        env:
+          RELEASE_ONLY: ${{ inputs.release_only }}
+        run: |
+          uv run --no-project --with packaging==25.0 python - <<'PYCODE'
+          import json
+          import os
+          import re
+          import subprocess
+          import tomllib
+          from email.parser import BytesParser
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          from packaging.requirements import Requirement
+          from packaging.utils import canonicalize_name
+          from packaging.version import Version
+
+          [wheel] = Path("dist").glob("*.whl")
+          with ZipFile(wheel) as archive:
+              [path] = [p for p in archive.namelist() if p.endswith(".dist-info/METADATA")]
+              metadata = BytesParser().parsebytes(archive.read(path))
+
+          def sdk_requirements(dependencies):
+              return {
+                  req for req in map(Requirement, dependencies)
+                  if canonicalize_name(req.name) == "auto-mas-core"
+              }
+
+          requirements = sdk_requirements(metadata.get_all("Requires-Dist", []))
+          project = tomllib.loads(Path("pyproject.toml").read_text("utf-8"))["project"]
+          if "dependencies" in project and sdk_requirements(project["dependencies"]) != requirements:
+              raise SystemExit("wheel 中的 SDK 依赖与 pyproject.toml 不符")
+
+          # 同一组宿主必须同时满足 Windows 和 Linux 的有效依赖。
+          constraints = set()
+          for system, platform, machine, name in (
+              ("Windows", "win32", "AMD64", "nt"), ("Linux", "linux", "x86_64", "posix")
+          ):
+              env = dict(platform_system=system, sys_platform=platform, platform_machine=machine, os_name=name)
+              active = [req for req in requirements if not req.marker or req.marker.evaluate(env)]
+              if not active or any(req.url or not req.specifier for req in active):
+                  raise SystemExit(f"{system} 缺少可解析的 auto-mas-core 版本约束")
+              constraints.update(req.specifier for req in active)
+
+          # 只从官方 SDK 标签取版本和提交。解析一次，后续全部按同一批 SHA 验收。
+          output = subprocess.check_output([
+              "git", "ls-remote", "--tags", "--refs",
+              "https://github.com/AUTO-MAS-Project/AUTO-MAS.git", "refs/tags/sdk/v*",
+          ], text=True)
+          candidates = {}
+          release = os.environ["RELEASE_ONLY"] == "true"
+          for line in output.splitlines():
+              sha, ref = line.split()
+              if not re.fullmatch(r"[0-9a-f]{40}", sha):
+                  raise SystemExit(f"无效宿主提交 {sha}")
+              version = Version(ref.removeprefix("refs/tags/sdk/v"))
+              if release and version.is_devrelease:
+                  continue
+              if all(spec.contains(version, prereleases=True) for spec in constraints):
+                  if candidates.setdefault(version, sha) != sha:
+                      raise SystemExit(f"SDK {version} 存在冲突标签")
+          if not candidates:
+              mode = "已发行" if release else "可用"
+              spec = ", ".join(sorted(map(str, requirements)))
+              raise SystemExit(f"找不到满足 {spec} 的{mode} SDK 标签，请核对声明或主仓同步记录")
+          hosts = [
+              {"version": str(v), "sha": candidates[v]}
+              for v in sorted({min(candidates), max(candidates)})
+          ]
+          print("验收宿主", hosts)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print("hosts=" + json.dumps(hosts), file=output)
+          PYCODE
+
       - id: upload
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -109,8 +189,12 @@ jobs:
           retention-days: 7
 
   smoke:
-    name: Windows 宿主 SDK 安装后冒烟
+    name: Windows 宿主 SDK ${{ matrix.host.version }} 安装后冒烟
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(needs.build.outputs.hosts) }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,13 +204,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: AUTO-MAS-Project/AUTO-MAS
-          ref: ${{ inputs.host_ref }}
+          ref: ${{ matrix.host.sha }}
           path: host
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
-          version: "0.12.3"
+          version: "0.13.13"
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: host/uv.lock

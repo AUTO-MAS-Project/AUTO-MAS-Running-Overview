@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       dev_host:
-        description: 仅演练，使用 CI 的开发宿主提交（不上传）
+        description: 仅演练，允许匹配开发版 SDK（不上传）
         type: boolean
         default: false
 
@@ -19,19 +19,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  resolve-release-host:
-    name: 解析宿主发行标签
+  identity:
+    name: 校验发布来源
     runs-on: ubuntu-latest
-    outputs:
-      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - name: 校验发布仓库身份
-        if: github.event_name == 'push'
         env:
           OWNER_ID: ${{ vars.PUBLISH_OWNER_ID }}
           REPO_ID: ${{ vars.PUBLISH_REPOSITORY_ID }}
         shell: bash
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "手动验收不会上传 PyPI 或创建 GitHub Release"
+            exit 0
+          fi
           if [[ "$GITHUB_REPOSITORY_ID" == "1480994993" ]]; then
             echo "::error::模板仓库仅用于演练，请从模板创建插件仓库后再发布"
             exit 1
@@ -41,48 +42,39 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: AUTO-MAS-Project/AUTO-MAS
-          # 该发行标签未发布时，检出失败并阻断下游作业。
-          ref: >-
-            ${{ github.event_name == 'workflow_dispatch' && inputs.dev_host &&
-                'e9a55e83ba4d1b3aa9fedf1c4f0dbf2137368943' ||
-                format('refs/tags/{0}', vars.PUBLISH_HOST_TAG || 'v5.10.0-beta.2') }}
-          persist-credentials: false
-
-      - name: 记录发行宿主提交
-        id: commit
-        shell: bash
-        run: |
-          sha=$(git rev-parse --verify 'HEAD^{commit}')
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
   build-wheel:
-    needs: resolve-release-host
+    needs: identity
     uses: ./.github/workflows/build-wheel.yml
     with:
-      host_ref: ${{ needs.resolve-release-host.outputs.sha }}
+      release_only: ${{ github.event_name != 'workflow_dispatch' || !inputs.dev_host }}
       artifact_name: python-distributions
 
   compliance:
     # 作者发布前自检。市场维护方按固定规则和实际发行 wheel 的 SHA-256 复跑并签发证据。
-    name: 发布前严格合规验收
-    needs: [resolve-release-host, build-wheel]
+    name: SDK ${{ matrix.host.version }} 发布前严格合规验收
+    needs: build-wheel
     permissions:
       contents: read
-    uses: AUTO-MAS-Project/AUTO-MAS/.github/workflows/plugin-compliance-wheel-reusable.yml@e9a55e83ba4d1b3aa9fedf1c4f0dbf2137368943 # SDK 5.10.0b2.dev2
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(needs.build-wheel.outputs.hosts) }}
+    uses: AUTO-MAS-Project/AUTO-MAS/.github/workflows/plugin-compliance-wheel-reusable.yml@eab657f2b237258c9d7c833af6767e3ae336d81b # 主仓 #2646，仅固定检查工作流
     with:
       wheel_artifact_name: python-distributions
       expected_wheels: 1
-      host_sha: ${{ needs.resolve-release-host.outputs.sha }}
+      report_per_host: true
+      host_sha: ${{ matrix.host.sha }}
       enforcement: enforce-new
       release_mode: ${{ github.event_name != 'workflow_dispatch' || !inputs.dev_host }}
 
   verify:
-    name: 核对发行包与双平台合规报告
+    name: 核对 SDK ${{ matrix.host.version }} 发行包与双平台报告
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(needs.build-wheel.outputs.hosts) }}
     needs:
-      - resolve-release-host
       - build-wheel
       - compliance
     runs-on: ubuntu-latest
@@ -97,14 +89,15 @@ jobs:
       - name: 下载本次运行的分平台合规报告
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: plugin-compliance-*
+          pattern: plugin-compliance-${{ matrix.host.sha }}-*
           path: compliance-reports
           merge-multiple: false
 
       # 比对用于防止发错包，发行版客户端只做版本、环境完整性、撤包和交接核验。
       - name: 核对待发布 wheel 与两份报告的 SHA-256
         env:
-          RELEASE_HOST_SHA: ${{ needs.resolve-release-host.outputs.sha }}
+          SDK_VERSION: ${{ matrix.host.version }}
+          RELEASE_HOST_SHA: ${{ matrix.host.sha }}
         shell: bash
         run: |
           python3 - <<'PY'
@@ -123,8 +116,9 @@ jobs:
 
           max_attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
           reports_root = Path("compliance-reports")
+          host = os.environ["RELEASE_HOST_SHA"]
           for runner in ("ubuntu-latest", "windows-latest"):
-              pattern = re.compile(rf"^plugin-compliance-{re.escape(runner)}-(\d+)$")
+              pattern = re.compile(rf"^plugin-compliance-{host}-{re.escape(runner)}-(\d+)$")
               candidates = []
               for entry in reports_root.iterdir() if reports_root.is_dir() else ():
                   if not entry.is_dir():
@@ -143,7 +137,8 @@ jobs:
                   raise SystemExit(f"{artifact} 缺少 plugin-compliance.json")
               report = json.loads(path.read_text(encoding="utf-8"))
               if (
-                  report["host_commit"] != os.environ["RELEASE_HOST_SHA"]
+                  report["host_commit"] != host
+                  or report["host_core_version"] != os.environ["SDK_VERSION"]
                   or report["enforcement_mode"] != "enforce-new"
                   or report["blocked"] is not False
                   or report["tool_error"] is not False

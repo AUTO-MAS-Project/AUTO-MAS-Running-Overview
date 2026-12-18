@@ -30,7 +30,7 @@
 
 在 MAS 插件管理中启用「运行总览」，然后打开「工具 → 运行总览」。在「预览对象」里可以单独关闭或恢复一张卡片。点击桌面分身画面可打开已连接的分身窗口。
 
-源码开发版的 SDK 依赖以 `pyproject.toml` 为准。包含[本机预览接口](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273)的 Windows 桌面端可启用运行总览。当前 dev 可以直接安装测试，已发布的 v5.10.0-beta.1 桌面端在启用时会提示升级。
+运行总览需要 Windows 桌面端提供[本机预览接口](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273)。使用 v5.10.0-beta.1 桌面端时，插件会提示升级。测试源码开发版时，请按 `pyproject.toml` 中的 `auto-mas-core` 依赖选择宿主。CI 会自动匹配主仓的 `sdk/v*` 标签。
 
 模拟器卡片从对应的 MuMu、雷电或 ModAVD 适配器读取单帧，桌面分身卡片显示当前已连接的整个 Windows 子会话。
 
@@ -40,6 +40,6 @@
 
 ## 发布到 PyPI
 
-手动运行 `publish.yml` 只做验收，勾选 `dev_host` 可使用开发宿主进行演练。正式发布前，核对宿主发行标签、SDK 依赖和 PyPI 可信发布者配置，并用发行宿主完成验收。
+手动运行 `publish.yml` 只做验收。依赖锁定到 `.devN` 时，勾选 `dev_host` 使用对应的开发宿主演练。正式发布前，需确认 SDK 依赖能匹配已发行的宿主，核对 PyPI 可信发布者配置，并在不勾选 `dev_host` 的情况下通过验收。
 
 正式发布使用指向 `main` 已有提交的 `v<版本>` 标签，版本必须与 `pyproject.toml` 一致。工作流核对仓库 ID、安装测试和双平台合规报告后，通过 `pypi` 环境上传 `auto-mas-running-overview` 的 wheel 和源码包，随后创建 GitHub Release。
