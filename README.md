@@ -6,9 +6,9 @@
     "ja": "稼働状況"
   },
   "description_i18n": {
-    "zh_CN": "在工具页预览模拟器和桌面分身。请使用包含本机预览接口的 dev 桌面端，或升级至 5.10.0-beta.2 及以上版本。",
-    "en": "Preview emulators and the connected desktop session in Tools. Use a dev desktop build with local preview support or upgrade to 5.10.0-beta.2 or later.",
-    "ja": "ツールでエミュレーターとデスクトップセッションをプレビューします。ローカルプレビューに対応する dev 版か、5.10.0-beta.2 以降のデスクトップ版を使用してください。"
+    "zh_CN": "在 Windows 桌面端预览运行中的模拟器和已连接的桌面分身，可选择显示哪些画面。",
+    "en": "Preview running emulators and the connected desktop session in the Windows app. Choose which previews to show.",
+    "ja": "Windows 版で実行中のエミュレーターと接続中のデスクトップセッションをプレビューし、表示する画面を選択できます。"
   },
   "tags_i18n": {
     "zh_CN": [
@@ -30,7 +30,9 @@
 
 在 MAS 插件管理中启用「运行总览」，然后打开「工具 → 运行总览」。在「预览对象」里可以单独关闭或恢复一张卡片。点击桌面分身画面可打开已连接的分身窗口。
 
-运行总览需要 Windows 桌面端提供[本机预览接口](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273)。使用 v5.10.0-beta.1 桌面端时，插件会提示升级。测试源码开发版时，请按 `pyproject.toml` 中的 `auto-mas-core` 依赖选择宿主。CI 会自动匹配主仓的 `sdk/v*` 标签。
+当前开发版需要配套 `auto-mas-core==5.10.0b2.dev6` 的 Windows 桌面端。预览画面仅通过[本机预览接口](https://github.com/AUTO-MAS-Project/AUTO-MAS/pull/2273)读取。CI 会按 `pyproject.toml` 中的依赖匹配主仓的 `sdk/v*` 标签。
+
+首次使用新版时默认显示所有可用的预览对象，不导入旧版插件中隐藏的对象。之后的选择保存在运行总览自己的工具配置中。停用插件会清除这份工具配置，再次启用时恢复默认显示。
 
 模拟器卡片从对应的 MuMu、雷电或 ModAVD 适配器读取单帧，桌面分身卡片显示当前已连接的整个 Windows 子会话。
 

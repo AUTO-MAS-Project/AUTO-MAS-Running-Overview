@@ -7,13 +7,12 @@ from uuid import UUID
 from auto_mas_core import (
     Config,
     DeviceStatus,
-    EmulatorControl,
     EmulatorEntry,
     Plugin,
     PluginBusyError,
 )
 from auto_mas_core.adapters.game import is_deleted_device
-from auto_mas_core.desktop_session import connected_session_id, desktop_frames
+from auto_mas_core.execution_session import connected_session_id, desktop_frames
 from auto_mas_core.services import run_in_worker, wait_until_settled
 from PIL import Image
 
@@ -26,27 +25,44 @@ def thumbnail(image: Image.Image) -> bytes:
             return output.getvalue()
 
 
+def _can_preview(adapter, uid: UUID) -> bool:
+    supports = getattr(adapter, "supports_preview", None)
+    if not callable(supports) or not callable(getattr(adapter, "preview_frame", None)):
+        return False
+    try:
+        return supports(uid)
+    except (KeyError, OSError, RuntimeError, ValueError):
+        # 单台实例被移除或本机截图组件不可用时，其余卡片仍然可以刷新。
+        return False
+
+
 async def _devices(game: EmulatorEntry) -> list[dict]:
     try:
         with Plugin.observe_game_adapter(game) as adapter:
-            try:
-                statuses = await asyncio.wait_for(
-                    adapter.overview_statuses(), timeout=5
-                )
-                available = True
-            except (OSError, RuntimeError, ValueError):
-                statuses = await EmulatorControl.overview_statuses(adapter)
-                available = False
+            # 预览是适配器的可选能力。查询失败时仅按缓存列出在线设备，不打开帧源。
+            query = getattr(adapter, "overview_statuses", None)
+            statuses = None
+            if callable(query):
+                try:
+                    statuses = await asyncio.wait_for(query(), timeout=5)
+                except (OSError, RuntimeError, ValueError):
+                    pass
             return [
                 {
                     "key": f"{game.uid}/{device.uid}",
                     "installation": game.info.name,
                     "name": device.info.name,
-                    "preview": available and adapter.supports_preview(device.uid),
+                    "preview": statuses is not None
+                    and _can_preview(adapter, device.uid),
                 }
                 for device in game.devices.values()
                 if not is_deleted_device(device)
-                and statuses.get(device.info.index) == DeviceStatus.ONLINE
+                and (
+                    device.info.status
+                    if statuses is None
+                    else statuses.get(device.info.index)
+                )
+                == DeviceStatus.ONLINE
             ]
     except PluginBusyError:
         return []
@@ -85,7 +101,7 @@ async def device_frame(game_id: UUID, device_id: UUID) -> bytes:
     if device is None or is_deleted_device(device):
         raise KeyError(device_id)
     with Plugin.observe_game_adapter(game) as adapter:
-        if not adapter.supports_preview(device_id):
+        if not _can_preview(adapter, device_id):
             raise NotImplementedError
 
         async def capture() -> bytes:

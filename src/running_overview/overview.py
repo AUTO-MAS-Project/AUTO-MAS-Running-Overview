@@ -6,14 +6,15 @@ from uuid import UUID
 
 from auto_mas_core import (
     ConfigGroup,
-    ExtensionPlugin,
-    PluginConfig,
+    PluginBusyError,
+    ToolDecl,
+    ToolEntry,
+    ToolPlugin,
     UiVisibility,
     config_manager,
     plugin_route,
     ui,
 )
-from auto_mas_core.desktop_session import DesktopSessionConflict
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -31,7 +32,7 @@ class PreviewPreferences(ConfigGroup):
     )
 
 
-class OverviewConfig(PluginConfig):
+class RunningOverviewTool(ToolEntry):
     preview: PreviewPreferences = Field(default_factory=PreviewPreferences)
 
 
@@ -48,8 +49,14 @@ class Selection(BaseModel):
         return f"{UUID(game_id)}/{UUID(device_id)}"
 
 
-class RunningOverview(ExtensionPlugin):
-    config_class = OverviewConfig
+class RunningOverview(ToolPlugin):
+    tool_type_key = "running_overview"
+    decl = ToolDecl(tool_class=RunningOverviewTool)
+
+    @property
+    def _tool(self) -> RunningOverviewTool:
+        (entry,) = self.instances()
+        return cast(RunningOverviewTool, entry)
 
     async def on_enable(self):
         self._desktop = DesktopReader()
@@ -84,7 +91,7 @@ class RunningOverview(ExtensionPlugin):
             OSError,
             EOFError,
             StopAsyncIteration,
-            DesktopSessionConflict,
+            PluginBusyError,
             RuntimeError,
         ) as exc:
             raise HTTPException(409, "Preview unavailable") from exc
@@ -92,7 +99,7 @@ class RunningOverview(ExtensionPlugin):
 
     @plugin_route("/preferences")
     def preferences(self) -> list[str]:
-        return list(cast(OverviewConfig, self.config).preview.hidden)
+        return list(self._tool.preview.hidden)
 
     @plugin_route("/preferences", methods=["POST"])
     async def select(self, request: Request) -> list[str]:
@@ -100,7 +107,9 @@ class RunningOverview(ExtensionPlugin):
             change = Selection.model_validate_json(await request.body())
         except ValidationError as exc:
             raise HTTPException(422, "Invalid preview selection") from exc
-        config = cast(OverviewConfig, self.config)
+        config = self._tool
+        if config.is_locked:
+            raise HTTPException(409, "Preview settings locked")
         async with config_manager.transaction():
             hidden = set(config.preview.hidden)
             if change.enabled:
