@@ -11,10 +11,6 @@ on:
       package_name:
         value: ${{ jobs.build.outputs.package_name }}
     inputs:
-      release_only:
-        description: 只接受已发布的 SDK，排除开发回写
-        type: boolean
-        default: false
       artifact_name:
         required: true
         type: string
@@ -104,8 +100,6 @@ jobs:
 
       - name: 按发行包中的 auto-mas-core 声明选择 SDK 标签
         id: sdk
-        env:
-          RELEASE_ONLY: ${{ inputs.release_only }}
         run: |
           uv run --no-project --with packaging==25.0 python - <<'PYCODE'
           import json
@@ -154,21 +148,17 @@ jobs:
               "https://github.com/AUTO-MAS-Project/AUTO-MAS.git", "refs/tags/sdk/v*",
           ], text=True)
           candidates = {}
-          release = os.environ["RELEASE_ONLY"] == "true"
           for line in output.splitlines():
               sha, ref = line.split()
               if not re.fullmatch(r"[0-9a-f]{40}", sha):
                   raise SystemExit(f"无效宿主提交 {sha}")
               version = Version(ref.removeprefix("refs/tags/sdk/v"))
-              if release and version.is_devrelease:
-                  continue
               if all(spec.contains(version, prereleases=True) for spec in constraints):
                   if candidates.setdefault(version, sha) != sha:
                       raise SystemExit(f"SDK {version} 存在冲突标签")
           if not candidates:
-              mode = "已发行" if release else "可用"
               spec = ", ".join(sorted(map(str, requirements)))
-              raise SystemExit(f"找不到满足 {spec} 的{mode} SDK 标签，请核对声明或主仓同步记录")
+              raise SystemExit(f"找不到满足 {spec} 的 SDK 标签，请核对声明或主仓同步记录")
           hosts = [
               {"version": str(v), "sha": candidates[v]}
               for v in sorted({min(candidates), max(candidates)})

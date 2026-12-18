@@ -40,6 +40,6 @@
 
 ## 发布到 PyPI
 
-手动运行 `publish.yml` 只做验收。依赖锁定到 `.devN` 时，勾选 `dev_host` 使用对应的开发宿主演练。正式发布前，需确认 SDK 依赖能匹配已发行的宿主，核对 PyPI 可信发布者配置，并在不勾选 `dev_host` 的情况下通过验收。
+手动运行 `publish.yml` 只做验收。演练和发布都按插件的 `auto-mas-core` 声明匹配主仓的 `sdk/v*` 标签，允许依赖开发版 SDK（`.devN`）发包。发布前请完成演练并核对 PyPI 可信发布者配置。
 
 正式发布使用指向 `main` 已有提交的 `v<版本>` 标签，版本必须与 `pyproject.toml` 一致。工作流核对仓库 ID、安装测试和双平台合规报告后，通过 `pypi` 环境上传 `auto-mas-running-overview` 的 wheel 和源码包，随后创建 GitHub Release。
